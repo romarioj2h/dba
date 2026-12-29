@@ -78,12 +78,10 @@ fn run_query(query: &mut QueryState, session: &mut Session) {
         query.run_status = Some(Err(msg));
         return;
     }
-    match session.db.run_query(&sql) {
+    match session.run_query(&sql) {
         Ok(result) => {
             query.result = Some(result);
             query.last_sql = Some(sql);
-            // Keep database list, tables and current rows in sync with the query.
-            session.reload_tables();
         }
         Err(e) => {
             query.error = Some(e.clone());

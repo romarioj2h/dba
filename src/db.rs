@@ -142,6 +142,17 @@ impl DbSession {
         Ok(dbs)
     }
 
+    /// Select the default database used by unqualified table names in queries.
+    pub fn use_database(&mut self, database: &str) -> Result<(), String> {
+        if database.is_empty() {
+            return Ok(());
+        }
+        let sql = format!("USE {}", quote_ident(database));
+        self.conn
+            .query_drop(sql)
+            .map_err(|e| format!("Could not select database `{database}`: {e}"))
+    }
+
     fn fetch_databases(&mut self) -> Result<Vec<String>, String> {
         let mut out = Vec::new();
         let mut qr = self.conn.query_iter("SHOW DATABASES").map_err(err)?;

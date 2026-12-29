@@ -149,6 +149,11 @@ fn browse_tables_columns_schema_pagination_and_queries() {
     assert_eq!(result.rows.len(), 5);
     assert_eq!(result.rows[0][0], "Ann");
 
+    // Unqualified queries work once a default database is selected.
+    session.use_database(&db).unwrap();
+    let unqualified = session.run_query("SELECT COUNT(*) FROM people").unwrap();
+    assert_eq!(unqualified.rows[0][0], "5");
+
     let inserted = session
         .run_query("INSERT INTO people (name, age) VALUES ('Fay', 60)")
         .unwrap();

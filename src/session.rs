@@ -29,7 +29,7 @@ pub struct Session {
 
 impl Session {
     pub fn open(conn: &Connection) -> Result<Self, String> {
-        let db = DbSession::open(&conn.draft())?;
+        let mut db = DbSession::open(&conn.draft())?;
         let preferred = conn.database.trim();
         let selected_database = if !preferred.is_empty() && db.databases.iter().any(|d| d == preferred) {
             preferred.to_string()
@@ -39,6 +39,8 @@ impl Session {
                 .cloned()
                 .unwrap_or_else(|| preferred.to_string())
         };
+        // Make unqualified queries target the database shown in the toolbar.
+        db.use_database(&selected_database)?;
         let mut session = Self {
             connection_id: conn.id.clone(),
             connection_name: conn.name.clone(),
@@ -65,16 +67,24 @@ impl Session {
     }
 
     pub fn reload_tables(&mut self) {
+        let mut database_changed = false;
         if let Ok(dbs) = self.db.refresh_databases() {
             if !dbs.iter().any(|d| d == &self.selected_database) {
                 self.selected_database = dbs.first().cloned().unwrap_or_default();
                 self.selected_table = None;
                 self.clear_table();
+                database_changed = true;
             }
         }
         if self.selected_database.is_empty() {
             self.tables.clear();
             return;
+        }
+        if database_changed {
+            // The previously selected database was dropped; follow the fallback.
+            if let Err(e) = self.db.use_database(&self.selected_database) {
+                self.table_error = Some(e);
+            }
         }
         match self.db.list_tables(&self.selected_database) {
             Ok(tables) => {
@@ -105,11 +115,26 @@ impl Session {
         self.selected_database = database;
         self.selected_table = None;
         self.clear_table();
+        let use_result = self.db.use_database(&self.selected_database);
         self.reload_tables();
         if let Some(first) = self.tables.first() {
             let name = first.name.clone();
             self.select_table(name);
         }
+        if let Err(e) = use_result {
+            self.table_error = Some(e);
+        }
+    }
+
+    /// Run user SQL against the selected database and refresh the browser.
+    pub fn run_query(&mut self, sql: &str) -> Result<QueryResult, String> {
+        // Unqualified table names resolve against the selected database.
+        if !self.selected_database.is_empty() {
+            self.db.use_database(&self.selected_database)?;
+        }
+        let result = self.db.run_query(sql)?;
+        self.reload_tables();
+        Ok(result)
     }
 
     fn clear_table(&mut self) {

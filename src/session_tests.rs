@@ -68,10 +68,36 @@ fn session_paginates_rows_and_tracks_database_switch() {
     assert_eq!(session.schema_columns.len(), 2);
     assert!(session.schema_sql.as_deref().unwrap().contains("items"));
 
-    let before = admin_session.selected_database.clone();
-    session.switch_database(before.clone());
-    assert_eq!(session.selected_database, before);
+    // Unqualified queries resolve against the selected database.
+    let count = session.run_query("SELECT COUNT(*) FROM items").unwrap();
+    assert_eq!(count.rows[0][0], "12");
 
+    let db2 = format!("{db}_2");
+    admin_session
+        .db
+        .run_query(&format!("DROP DATABASE IF EXISTS `{db2}`"))
+        .unwrap();
+    admin_session
+        .db
+        .run_query(&format!("CREATE DATABASE `{db2}`"))
+        .unwrap();
+    admin_session
+        .db
+        .run_query(&format!(
+            "CREATE TABLE `{db2}`.marker (id INT PRIMARY KEY); \
+             INSERT INTO `{db2}`.marker VALUES (7)"
+        ))
+        .unwrap();
+    session.switch_database(db2.clone());
+    assert_eq!(session.selected_database, db2);
+    let marker = session.run_query("SELECT id FROM marker").unwrap();
+    assert_eq!(marker.rows[0][0], "7");
+    let tables: Vec<String> = session.tables.iter().map(|t| t.name.clone()).collect();
+    assert_eq!(tables, vec!["marker".to_string()]);
+
+    let _ = admin_session
+        .db
+        .run_query(&format!("DROP DATABASE IF EXISTS `{db2}`"));
     let _ = admin_session
         .db
         .run_query(&format!("DROP DATABASE IF EXISTS `{db}`"));
