@@ -1,0 +1,97 @@
+# DBA — MySQL Database Admin
+
+A native desktop database admin tool for **MySQL** and **MariaDB**, built with Rust and
+[egui](https://github.com/emilk/egui)/eframe. It talks to MySQL servers over TCP using the pure-Rust
+`mysql` crate (with optional TLS via rustls).
+
+## Features
+
+- **Connection management**
+  - Add, edit and delete saved MySQL connections.
+  - Test a connection (with result shown in the dialog and sidebar).
+  - Connections are stored in a JSON config file with user-only permissions (`0600` on Unix).
+- **Database browsing**
+  - List all databases visible to the connected user (`SHOW DATABASES`).
+  - Switch the active database from the workspace toolbar.
+  - List tables and views in the selected database, with a filter box.
+- **Table data**
+  - View table rows in a scrollable data grid.
+  - Pagination with Previous/Next, configurable page size (10–250 rows), total row count and reload.
+- **Schema**
+  - List columns with type, nullability, default, key and extra information.
+  - Show the `SHOW CREATE TABLE` statement for tables and views.
+- **SQL queries**
+  - Multi-line SQL editor with `Ctrl+Enter` to run.
+  - INSERT/UPDATE/DELETE/DDL statements and multi-statement scripts are supported; the last
+    row-producing result set is displayed, and affected row counts are reported.
+  - Results are displayed in a grid (capped at 1000 rows), and SQL errors are shown inline.
+  - Basic keyword formatting and clear helpers.
+
+## Requirements
+
+- Rust 1.92 or newer.
+- Linux with X11 or Wayland (window uses OpenGL via `eframe`/`glow`).
+- A reachable MySQL 5.7+/8.x or MariaDB server.
+
+## Build and run
+
+```bash
+cargo build --release
+./target/release/dba
+# or the copy in the project root:
+./dba
+```
+
+## Usage
+
+1. Click **+ New Connection** in the sidebar.
+2. Fill in **Name**, **Host** (default `127.0.0.1`), **Port** (default `3306`), **User**
+   (default `root`), **Password**, and an optional default **Database**.
+3. Use **Test Connection** to verify the settings, then **Add Connection**.
+4. Select the connection in the sidebar and click **Open** (or double-click it).
+5. Pick a database in the toolbar and a table in the left panel.
+   - **Data** tab: browse rows with pagination.
+   - **Schema** tab: inspect columns and the CREATE statement.
+   - **Query** tab: write SQL and run it with the button or `Ctrl+Enter`.
+
+Editing or deleting a connection is done from the sidebar buttons; deleting a saved connection
+does not affect the server or its databases. Editing the currently open connection reconnects it.
+
+### Configuration location
+
+Saved connections are stored in the platform config directory (via `directories`):
+
+- Linux: `$XDG_CONFIG_HOME/dba/connections.json` (usually `~/.config/dba/connections.json`)
+
+Passwords are stored in plain text in that file, readable only by your user (`0600`).
+
+## Tests
+
+Unit tests (connection model and value formatting) run without a server:
+
+```bash
+cargo test
+```
+
+MySQL integration tests are enabled with `DBA_TEST_MYSQL=1` and connection settings from environment
+variables. They create and drop temporary `dba_test_*` databases:
+
+```bash
+DBA_TEST_MYSQL=1 \
+DBA_TEST_MYSQL_HOST=127.0.0.1 \
+DBA_TEST_MYSQL_PORT=3306 \
+DBA_TEST_MYSQL_USER=root \
+DBA_TEST_MYSQL_PASSWORD=secret \
+cargo test
+```
+
+## Project layout
+
+- `src/main.rs` — eframe entry point and window options.
+- `src/app.rs` — application state, connection CRUD, fonts.
+- `src/model.rs` — connection/connection-store model and JSON persistence.
+- `src/db.rs`, `src/db_value.rs` — MySQL operations and value formatting.
+- `src/session.rs` — open-session state: database/tables/columns/pagination.
+- `src/query.rs` — query editor state.
+- `src/ui/` — sidebar/dialogs, workspace tabs, query tab and result grid widgets.
+- Tests live next to the modules (`src/model.rs`, `src/db_tests.rs`, `src/session_tests.rs`).
