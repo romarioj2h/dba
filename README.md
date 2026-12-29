@@ -83,6 +83,16 @@ cp assets/dba.desktop ~/.local/share/applications/dba.desktop
 # make sure `dba` is on your PATH (e.g. copy ./dba to ~/.local/bin/dba)
 ```
 
+## Keyboard navigation
+
+- `↑` / `↓` and `Home` / `End`: move through the table list while connected, or the
+  connections list while disconnected.
+- `Enter` in the connections list: open the highlighted connection.
+- `←` / `→`: switch between the Data, Schema and Query tabs (unless a text field is focused).
+- `Ctrl+Enter` in the Query tab: run the SQL query.
+
+Arrow keys are never hijacked while you are typing in a filter, editor, or dialog field.
+
 ## Tests
 
 Unit tests (connection model and value formatting) run without a server:

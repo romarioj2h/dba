@@ -2,6 +2,7 @@
 
 use crate::app::{draft_from_form, DbaApp};
 use crate::db;
+use crate::ui::widgets;
 use eframe::egui;
 
 const OK_COLOR: egui::Color32 = egui::Color32::from_rgb(40, 150, 85);
@@ -31,6 +32,29 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
         .map(|c| c.id.clone())
         .collect();
 
+    // Up/Down navigate the connection list while disconnected; once connected,
+    // arrow keys drive the table list and workspace tabs.
+    let dialogs_open = app.form.is_some() || app.pending_delete.is_some();
+    let nav_enabled = !dialogs_open && app.session.is_none();
+    let current_idx = app
+        .selected_connection
+        .as_ref()
+        .and_then(|sel| ids.iter().position(|id| id == sel));
+    let mut scroll_selected = false;
+    if let Some(nav) = widgets::consume_list_nav(ui, nav_enabled) {
+        if let Some(idx) = widgets::moved_index(current_idx, nav, ids.len()) {
+            let new_id = ids[idx].clone();
+            if app.selected_connection.as_deref() != Some(new_id.as_str()) {
+                app.selected_connection = Some(new_id);
+                app.connection_test = None;
+            }
+            scroll_selected = true;
+        }
+    }
+    let open_selected = nav_enabled
+        && !ui.text_edit_focused()
+        && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
+
     egui::ScrollArea::vertical()
         .id_salt("connections_list")
         .max_height(list_height)
@@ -57,6 +81,9 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
                 let marker = if connected { "●" } else { "○" };
                 let label = format!("{marker} {}", conn.name);
                 let response = ui.selectable_label(selected, label);
+                if selected && scroll_selected {
+                    response.scroll_to_me(Some(egui::Align::Center));
+                }
                 if response.clicked() {
                     app.selected_connection = Some(id.clone());
                     app.connection_test = None;
@@ -87,6 +114,18 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
                 ui.add_space(4.0);
             }
         });
+
+    if open_selected {
+        if let Some(id) = app.selected_connection.clone() {
+            let already_connected = app
+                .session
+                .as_ref()
+                .is_some_and(|s| s.connection_id == id);
+            if !already_connected {
+                app.connect(&id);
+            }
+        }
+    }
 
     ui.separator();
     if let Some(id) = app.selected_connection.clone() {

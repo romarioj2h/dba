@@ -54,7 +54,7 @@ pub fn render_query_tab(query: &mut QueryState, session: &mut Session, ui: &mut 
         ui.label(
             egui::RichText::new(
                 "Run a query to see results here. Statements such as INSERT, UPDATE, \
-                 CREATE or ATTACH are also supported.",
+                 DELETE, CREATE or DROP are also supported.",
             )
             .weak(),
         );

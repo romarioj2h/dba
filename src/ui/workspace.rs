@@ -12,8 +12,11 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
         tab,
         query,
         status,
+        form,
+        pending_delete,
         ..
     } = app;
+    let dialogs_open = form.is_some() || pending_delete.is_some();
     let Some(session) = session.as_mut() else {
         render_welcome(ui);
         return;
@@ -61,10 +64,24 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
         .min_size(170.0)
         .max_size(360.0)
         .show(ui, |ui| {
-            render_tables_list(session, ui);
+            render_tables_list(session, dialogs_open, ui);
         });
 
     egui::CentralPanel::default().show(ui, |ui| {
+        // Left/Right cycle through Data / Schema / Query unless typing.
+        if !dialogs_open && !ui.text_edit_focused() {
+            let mut new_tab: Option<MainTab> = None;
+            ui.input_mut(|input| {
+                if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight) {
+                    new_tab = Some(next_tab(*tab, true));
+                } else if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft) {
+                    new_tab = Some(next_tab(*tab, false));
+                }
+            });
+            if let Some(next) = new_tab {
+                *tab = next;
+            }
+        }
         ui.horizontal(|ui| {
             ui.selectable_value(tab, MainTab::Data, "▤ Data");
             ui.selectable_value(tab, MainTab::Schema, "⚙ Schema");
@@ -85,6 +102,17 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
             }
         }
     });
+}
+
+fn next_tab(tab: MainTab, forward: bool) -> MainTab {
+    const ORDER: [MainTab; 3] = [MainTab::Data, MainTab::Schema, MainTab::Query];
+    let idx = ORDER.iter().position(|t| *t == tab).unwrap_or(0);
+    let next = if forward {
+        (idx + 1) % ORDER.len()
+    } else {
+        (idx + ORDER.len() - 1) % ORDER.len()
+    };
+    ORDER[next]
 }
 
 fn render_welcome(ui: &mut egui::Ui) {
@@ -114,13 +142,14 @@ fn render_welcome(ui: &mut egui::Ui) {
     });
 }
 
-fn render_tables_list(session: &mut Session, ui: &mut egui::Ui) {
+fn render_tables_list(session: &mut Session, dialogs_open: bool, ui: &mut egui::Ui) {
     ui.add_space(4.0);
     ui.label(
         egui::RichText::new(format!("TABLES · {}", session.selected_database))
             .small()
             .weak(),
-    );
+    )
+    .on_hover_text("Use ↑/↓ or Home/End to move between tables");
     ui.add_space(2.0);
     ui.add(
         egui::TextEdit::singleline(&mut session.table_filter)
@@ -135,6 +164,22 @@ fn render_tables_list(session: &mut Session, ui: &mut egui::Ui) {
         .filter(|t| filter.is_empty() || t.name.to_lowercase().contains(&filter))
         .cloned()
         .collect();
+
+    let current_idx = session
+        .selected_table
+        .as_ref()
+        .and_then(|sel| tables.iter().position(|t| &t.name == sel));
+    let mut scroll_selected = false;
+    if let Some(nav) = widgets::consume_list_nav(ui, !dialogs_open) {
+        if let Some(idx) = widgets::moved_index(current_idx, nav, tables.len()) {
+            let name = tables[idx].name.clone();
+            if session.selected_table.as_deref() != Some(name.as_str()) {
+                session.select_table(name);
+            }
+            scroll_selected = true;
+        }
+    }
+
     let picked = egui::ScrollArea::vertical()
         .id_salt("tables_scroll")
         .auto_shrink([false, false])
@@ -157,6 +202,9 @@ fn render_tables_list(session: &mut Session, ui: &mut egui::Ui) {
                 let resp = ui
                     .selectable_label(selected, format!("{icon} {}", table.name))
                     .on_hover_text(format!("{} ({})", table.name, table.kind));
+                if selected && scroll_selected {
+                    resp.scroll_to_me(Some(egui::Align::Center));
+                }
                 if resp.clicked() {
                     picked = Some(table.name.clone());
                 }

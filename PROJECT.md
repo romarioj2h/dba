@@ -17,3 +17,4 @@ TODO:
 - [x] show table schema
 - [x] add an app icon
 - [x] add a light theme option
+- [x] navigate lists and tabs with keyboard arrows
