@@ -26,6 +26,10 @@ A native desktop database admin tool for **MySQL** and **MariaDB**, built with R
     row-producing result set is displayed, and affected row counts are reported.
   - Results are displayed in a grid (capped at 1000 rows), and SQL errors are shown inline.
   - Basic keyword formatting and clear helpers.
+- **Appearance**
+  - App icon in the window, taskbar (X11) and header (`assets/icon.png`).
+  - Dark and light themes, switchable from the **Theme** selector in the top bar and remembered
+    across restarts.
 
 ## Requirements
 
@@ -62,8 +66,20 @@ does not affect the server or its databases. Editing the currently open connecti
 Saved connections are stored in the platform config directory (via `directories`):
 
 - Linux: `$XDG_CONFIG_HOME/dba/connections.json` (usually `~/.config/dba/connections.json`)
+- Theme preference: `$XDG_CONFIG_HOME/dba/settings.json`
 
 Passwords are stored in plain text in that file, readable only by your user (`0600`).
+
+### Desktop icon (Wayland/KDE/GNOME)
+
+Wayland desktops use `.desktop` files for taskbar icons. To register the app icon and launcher:
+
+```bash
+mkdir -p ~/.local/share/icons/hicolor/256x256/apps ~/.local/share/applications
+cp assets/icon.png ~/.local/share/icons/hicolor/256x256/apps/dba.png
+cp assets/dba.desktop ~/.local/share/applications/dba.desktop
+# make sure `dba` is on your PATH (e.g. copy ./dba to ~/.local/bin/dba)
+```
 
 ## Tests
 

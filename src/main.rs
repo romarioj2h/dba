@@ -3,9 +3,11 @@
 mod app;
 mod db;
 mod db_value;
+mod icon;
 mod model;
 mod query;
 mod session;
+mod settings;
 mod ui;
 
 use app::DbaApp;
@@ -14,7 +16,9 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([1200.0, 780.0])
-            .with_min_inner_size([900.0, 600.0]),
+            .with_min_inner_size([900.0, 600.0])
+            .with_app_id("dba")
+            .with_icon(icon::app_icon()),
         ..Default::default()
     };
     eframe::run_native(

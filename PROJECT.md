@@ -15,3 +15,5 @@ TODO:
 - [x] view query results
 - [x] show table rows with pagination
 - [x] show table schema
+- [x] add an app icon
+- [x] add a light theme option

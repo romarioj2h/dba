@@ -5,8 +5,10 @@ use crate::model::{
     default_config_path, ConnectionDraft, ConnectionStore, DEFAULT_HOST, DEFAULT_PORT,
     DEFAULT_USER,
 };
+use crate::icon;
 use crate::query::QueryState;
 use crate::session::Session;
+use crate::settings::{default_settings_path, Settings, Theme};
 use crate::ui;
 use eframe::egui;
 use std::path::PathBuf;
@@ -93,6 +95,9 @@ pub fn draft_from_form(form: &ConnectionForm) -> Result<ConnectionDraft, String>
 pub struct DbaApp {
     pub store: ConnectionStore,
     pub config_path: PathBuf,
+    pub settings: Settings,
+    pub settings_path: PathBuf,
+    pub icon_texture: egui::TextureHandle,
     pub selected_connection: Option<String>,
     pub connection_test: Option<(String, Result<String, String>)>,
     pub form: Option<ConnectionForm>,
@@ -144,9 +149,16 @@ impl DbaApp {
         install_fonts(&cc.egui_ctx);
         let config_path = default_config_path();
         let store = ConnectionStore::load(&config_path);
+        let settings_path = default_settings_path();
+        let settings = Settings::load(&settings_path);
+        cc.egui_ctx.set_visuals(settings.theme.visuals());
+        let icon_texture = icon::app_icon_texture(&cc.egui_ctx);
         Self {
             store,
             config_path,
+            settings,
+            settings_path,
+            icon_texture,
             selected_connection: None,
             connection_test: None,
             form: None,
@@ -155,6 +167,17 @@ impl DbaApp {
             tab: MainTab::Data,
             query: QueryState::default(),
             status: StatusMessage::info("Ready. Add or open a MySQL connection to begin."),
+        }
+    }
+
+    pub fn set_theme(&mut self, ctx: &egui::Context, theme: Theme) {
+        if self.settings.theme == theme {
+            return;
+        }
+        self.settings.theme = theme;
+        ctx.set_visuals(theme.visuals());
+        if let Err(e) = self.settings.save(&self.settings_path) {
+            self.status = StatusMessage::error(format!("Could not save settings: {e}"));
         }
     }
 

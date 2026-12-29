@@ -6,12 +6,21 @@ pub mod widgets;
 pub mod workspace;
 
 use crate::app::{DbaApp, StatusKind};
+use crate::settings::Theme;
 use eframe::egui;
 
 pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
+    let ctx = ui.ctx().clone();
+    let mut requested_theme: Option<Theme> = None;
+
     egui::Panel::top("top_bar").show(ui, |ui| {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
+            ui.add(
+                egui::Image::new((app.icon_texture.id(), egui::vec2(26.0, 26.0)))
+                    .corner_radius(6.0),
+            );
+            ui.add_space(2.0);
             ui.label(
                 egui::RichText::new("DBA")
                     .size(20.0)
@@ -28,10 +37,28 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
                 } else {
                     ui.label(egui::RichText::new("Not connected").weak());
                 }
+                ui.separator();
+                egui::ComboBox::from_id_salt("theme_selector")
+                    .selected_text(app.settings.theme.label())
+                    .width(76.0)
+                    .show_ui(ui, |ui| {
+                        for theme in [Theme::Dark, Theme::Light] {
+                            if ui
+                                .selectable_label(app.settings.theme == theme, theme.label())
+                                .clicked()
+                            {
+                                requested_theme = Some(theme);
+                            }
+                        }
+                    });
+                ui.label(egui::RichText::new("Theme:").weak());
             });
         });
         ui.add_space(4.0);
     });
+    if let Some(theme) = requested_theme {
+        app.set_theme(&ctx, theme);
+    }
 
     egui::Panel::bottom("status_bar").show(ui, |ui| {
         ui.add_space(2.0);

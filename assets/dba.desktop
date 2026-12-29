@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=DBA
+GenericName=MySQL Database Admin
+Comment=Manage MySQL connections, browse tables and run SQL queries
+Exec=dba
+Icon=dba
+Terminal=false
+Categories=Development;Database;
+StartupWMClass=dba
