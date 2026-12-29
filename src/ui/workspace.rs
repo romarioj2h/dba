@@ -151,8 +151,9 @@ fn render_tables_list(session: &mut Session, dialogs_open: bool, ui: &mut egui::
     )
     .on_hover_text("Use ↑/↓ or Home/End to move between tables");
     ui.add_space(2.0);
-    ui.add(
+    let filter_response = ui.add(
         egui::TextEdit::singleline(&mut session.table_filter)
+            .id(egui::Id::new("table_filter_input"))
             .hint_text("Filter tables…")
             .desired_width(f32::INFINITY),
     );
@@ -170,6 +171,23 @@ fn render_tables_list(session: &mut Session, dialogs_open: bool, ui: &mut egui::
         .as_ref()
         .and_then(|sel| tables.iter().position(|t| &t.name == sel));
     let mut scroll_selected = false;
+
+    // Arrow Down in the search box jumps into the filtered table list.
+    if filter_response.has_focus() && !dialogs_open {
+        let down = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown));
+        if down {
+            if let Some(idx) = widgets::moved_index(current_idx, widgets::ListNav::Next, tables.len())
+            {
+                let name = tables[idx].name.clone();
+                if session.selected_table.as_deref() != Some(name.as_str()) {
+                    session.select_table(name);
+                }
+                scroll_selected = true;
+                filter_response.surrender_focus();
+            }
+        }
+    }
+
     if let Some(nav) = widgets::consume_list_nav(ui, !dialogs_open) {
         if let Some(idx) = widgets::moved_index(current_idx, nav, tables.len()) {
             let name = tables[idx].name.clone();

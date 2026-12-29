@@ -87,6 +87,8 @@ cp assets/dba.desktop ~/.local/share/applications/dba.desktop
 
 - `↑` / `↓` and `Home` / `End`: move through the table list while connected, or the
   connections list while disconnected.
+- `↓` in the table search box: jump into the filtered table list and start navigating it
+  (subsequent `↑` / `↓` keep moving through the tables).
 - `Enter` in the connections list: open the highlighted connection.
 - `←` / `→`: switch between the Data, Schema and Query tabs (unless a text field is focused).
 - `Ctrl+Enter` in the Query tab: run the SQL query.

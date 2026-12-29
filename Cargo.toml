@@ -1,6 +1,6 @@
 [package]
 name = "dba"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
 rust-version = "1.92"
 description = "Native MySQL database admin tool built with Rust and egui"
