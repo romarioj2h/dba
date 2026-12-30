@@ -56,9 +56,6 @@ impl Session {
             next_query_number: 1,
         };
         session.reload_tables();
-        if let Some(first) = session.tables.first().map(|t| t.name.clone()) {
-            session.open_table_tab(first);
-        }
         Ok(session)
     }
 

@@ -12,6 +12,7 @@ A native desktop database admin tool for **MySQL** and **MariaDB**, built with R
   - Connections are stored in a JSON config file with user-only permissions (`0600` on Unix).
 - **Workspace tabs**
   - Open multiple tables and multiple SQL query editors at the same time.
+  - Connecting opens no tabs automatically; pick a table from the left panel or click **+ Query**.
   - The tab strip shows all open tabs with a `×` close button and a **+ Query** button, and
     wraps onto multiple rows when there are more tabs than fit in one line.
   - A tab can also be closed with a **middle mouse click** on it.
