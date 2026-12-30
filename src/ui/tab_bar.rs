@@ -111,7 +111,8 @@ fn tab_chip(
     );
 
     let mut switch_click = false;
-    let mut close_click = false;
+    // Middle mouse button closes the tab, like in a browser.
+    let mut close_click = response.middle_clicked();
     if response.clicked() {
         let pos = response
             .interact_pointer_pos()
@@ -125,7 +126,7 @@ fn tab_chip(
     let tooltip_text = if close_hovered {
         "Close tab".to_string()
     } else {
-        format!("{tooltip}\nClick to switch, × to close")
+        format!("{tooltip}\nClick to switch · × or middle-click to close")
     };
     let _ = response.on_hover_text(tooltip_text);
     (switch_click, close_click)

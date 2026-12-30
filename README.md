@@ -14,6 +14,7 @@ A native desktop database admin tool for **MySQL** and **MariaDB**, built with R
   - Open multiple tables and multiple SQL query editors at the same time.
   - The tab strip shows all open tabs with a `×` close button and a **+ Query** button, and
     wraps onto multiple rows when there are more tabs than fit in one line.
+  - A tab can also be closed with a **middle mouse click** on it.
   - Re-opening a table activates its existing tab instead of duplicating it.
   - Each table tab keeps its own database/table, pagination, schema, and pending inline edits
     (unsaved edits are marked with `*` in the tab title).
