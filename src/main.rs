@@ -1,7 +1,9 @@
 //! DBA — native database admin tool built with Rust and egui.
 
 mod app;
+mod autocomplete;
 mod db;
+mod db_introspect;
 mod db_value;
 mod icon;
 mod model;

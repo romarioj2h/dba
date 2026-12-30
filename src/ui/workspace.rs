@@ -104,8 +104,13 @@ fn render_active_tab(
             }
         }
         WorkspaceTab::Query(query_tab) => {
-            reload_browser =
-                query_tab::render_query_tab(query_tab, &mut session.db, &selected_database, ui);
+            reload_browser = query_tab::render_query_tab(
+                query_tab,
+                &mut session.db,
+                &selected_database,
+                &session.autocomplete,
+                ui,
+            );
             if let Some(outcome) = query_tab.query.run_status.take() {
                 *status = match outcome {
                     Ok(msg) => StatusMessage::success(msg),

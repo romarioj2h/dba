@@ -1,5 +1,6 @@
 //! State for the ad-hoc SQL query tab.
 
+use crate::autocomplete::AutocompleteState;
 use crate::db::QueryResult;
 
 #[derive(Default)]
@@ -9,6 +10,7 @@ pub struct QueryState {
     pub error: Option<String>,
     pub last_sql: Option<String>,
     pub run_status: Option<Result<String, String>>,
+    pub autocomplete: AutocompleteState,
 }
 
 impl QueryState {
@@ -18,5 +20,6 @@ impl QueryState {
         self.error = None;
         self.last_sql = None;
         self.run_status = None;
+        self.autocomplete.close();
     }
 }

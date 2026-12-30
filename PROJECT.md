@@ -22,6 +22,6 @@ TODO:
 - [x] inline row editing with commit/discard
 - [x] add new rows inline
 - [x] tabs
-- [ ] autocomplete for query
+- [x] autocomplete for query
 - [x] write in table list should filter the list
  

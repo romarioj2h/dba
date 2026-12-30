@@ -34,7 +34,7 @@ pub struct QueryResult {
 }
 
 pub struct DbSession {
-    conn: Conn,
+    pub(crate) conn: Conn,
     pub databases: Vec<String>,
 }
 

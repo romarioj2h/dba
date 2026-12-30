@@ -1,5 +1,6 @@
 //! State of an open MySQL connection: database browser and workspace tabs.
 
+use crate::autocomplete::AutocompleteCatalog;
 use crate::db::{DbSession, TableInfo};
 use crate::model::Connection;
 use crate::query::QueryState;
@@ -12,6 +13,8 @@ pub struct Session {
     pub db: DbSession,
     pub selected_database: String,
     pub tables: Vec<TableInfo>,
+    /// Table and column names available to the query editor autocomplete.
+    pub autocomplete: AutocompleteCatalog,
     /// Table highlighted in the table list (moved with arrow keys; opened with Enter).
     pub highlighted_table: Option<String>,
     pub table_error: Option<String>,
@@ -43,6 +46,7 @@ impl Session {
             db,
             selected_database,
             tables: Vec::new(),
+            autocomplete: AutocompleteCatalog::default(),
             highlighted_table: None,
             table_error: None,
             table_filter: String::new(),
@@ -69,6 +73,7 @@ impl Session {
         }
         if self.selected_database.is_empty() {
             self.tables.clear();
+            self.autocomplete = AutocompleteCatalog::default();
             self.highlighted_table = None;
             self.table_error = None;
             return;
@@ -81,6 +86,21 @@ impl Session {
         }
         match self.db.list_tables(&self.selected_database) {
             Ok(tables) => {
+                let mut columns = self
+                    .db
+                    .list_all_columns(&self.selected_database)
+                    .unwrap_or_default();
+                let base_tables: std::collections::HashSet<String> = tables
+                    .iter()
+                    .filter(|t| t.kind != "view")
+                    .map(|t| t.name.to_ascii_lowercase())
+                    .collect();
+                // Stable partition: base tables first so their columns win duplicate names.
+                columns.sort_by_key(|(table, _)| {
+                    !base_tables.contains(&table.to_ascii_lowercase())
+                });
+                let table_names = tables.iter().map(|t| t.name.clone()).collect();
+                self.autocomplete = AutocompleteCatalog::new(table_names, columns);
                 self.tables = tables;
                 self.table_error = None;
                 let highlighted_exists = self
@@ -93,6 +113,7 @@ impl Session {
             }
             Err(e) => {
                 self.tables.clear();
+                self.autocomplete = AutocompleteCatalog::default();
                 self.highlighted_table = None;
                 self.table_error = Some(e);
             }

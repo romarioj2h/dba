@@ -44,6 +44,9 @@ A native desktop database admin tool for **MySQL** and **MariaDB**, built with R
   - Show the `SHOW CREATE TABLE` statement for tables and views.
 - **SQL queries**
   - Multi-line SQL editor with `Ctrl+Enter` to run.
+  - Autocomplete for table and column names as you type (after a dot, only columns of
+    that table are suggested). Use `↑`/`↓` to choose, `Enter` or `Tab` (or click) to accept
+    and `Esc` to dismiss.
   - Queries run against the database selected in the toolbar, so unqualified table names
     (e.g. `SELECT * FROM time_zone`) resolve to that database.
   - INSERT/UPDATE/DELETE/DDL statements and multi-statement scripts are supported; the last
