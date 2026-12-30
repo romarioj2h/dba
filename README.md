@@ -1,6 +1,6 @@
 # DBA — MySQL Database Admin
 
-A native desktop database admin tool for **MySQL** and **MariaDB**, built with Rust and
+A vibecoded native desktop database admin tool for **MySQL** and **MariaDB**, built with Rust and
 [egui](https://github.com/emilk/egui)/eframe. It talks to MySQL servers over TCP using the pure-Rust
 `mysql` crate (with optional TLS via rustls).
 
@@ -98,16 +98,17 @@ Saved connections are stored in the platform config directory (via `directories`
 
 Passwords are stored in plain text in that file, readable only by your user (`0600`).
 
-### Desktop icon (Wayland/KDE/GNOME)
+### Desktop icon and launcher (Wayland/KDE/GNOME)
 
-Wayland desktops use `.desktop` files for taskbar icons. To register the app icon and launcher:
+On startup the app automatically installs its Linux desktop integration (matching app id
+`dba`), so Wayland/X11 panels and launchers resolve the window icon and can start DBA:
 
-```bash
-mkdir -p ~/.local/share/icons/hicolor/256x256/apps ~/.local/share/applications
-cp assets/icon.png ~/.local/share/icons/hicolor/256x256/apps/dba.png
-cp assets/dba.desktop ~/.local/share/applications/dba.desktop
-# make sure `dba` is on your PATH (e.g. copy ./dba to ~/.local/bin/dba)
-```
+- `~/.local/share/dba/dba.png` — app icon used by the desktop entry
+- `~/.local/share/icons/hicolor/256x256/apps/dba.png` — icon theme copy
+- `~/.local/share/applications/dba.desktop` — launcher pointing at the running executable
+
+The bundled `assets/dba.desktop` and `assets/icon.png` mirror these files if you prefer to
+install them manually (make sure `dba` is on your `PATH`, e.g. copy `./dba` to `~/.local/bin/dba`).
 
 ## Keyboard navigation
 

@@ -1,6 +1,7 @@
 //! Application state and actions for DBA (MySQL admin tool).
 
 use crate::db;
+use crate::desktop::install_linux_desktop_integration;
 use crate::model::{
     default_config_path, ConnectionDraft, ConnectionStore, DEFAULT_HOST, DEFAULT_PORT,
     DEFAULT_USER,
@@ -137,6 +138,7 @@ fn install_fonts(ctx: &egui::Context) {
 impl DbaApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         install_fonts(&cc.egui_ctx);
+        install_linux_desktop_integration();
         let config_path = default_config_path();
         let store = ConnectionStore::load(&config_path);
         let settings_path = default_settings_path();

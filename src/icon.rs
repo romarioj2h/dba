@@ -29,6 +29,11 @@ pub fn app_icon() -> egui::IconData {
     }
 }
 
+/// Return the bundled PNG bytes (256×256) for Linux desktop integration.
+pub fn app_icon_png() -> &'static [u8] {
+    ICON_PNG
+}
+
 /// Build an egui texture from the same icon so it can be drawn in the UI.
 pub fn app_icon_texture(ctx: &egui::Context) -> egui::TextureHandle {
     let icon = app_icon();
@@ -52,5 +57,11 @@ mod tests {
             icon.rgba.len(),
             (icon.width as usize) * (icon.height as usize) * 4
         );
+    }
+
+    #[test]
+    fn png_icon_is_256_square() {
+        let decoded = image::load_from_memory(app_icon_png()).unwrap();
+        assert_eq!((decoded.width(), decoded.height()), (256, 256));
     }
 }

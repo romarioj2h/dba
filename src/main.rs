@@ -5,6 +5,7 @@ mod autocomplete;
 mod db;
 mod db_introspect;
 mod db_value;
+mod desktop;
 mod icon;
 mod model;
 mod query;
