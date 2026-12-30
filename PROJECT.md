@@ -23,5 +23,5 @@ TODO:
 - [x] add new rows inline
 - [ ] tabs
 - [ ] autocomplete for query
-- [ ] write in table list should filter the list
+- [x] write in table list should filter the list
  

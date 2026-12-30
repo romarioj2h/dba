@@ -98,6 +98,8 @@ cp assets/dba.desktop ~/.local/share/applications/dba.desktop
 
 - `↑` / `↓` and `Home` / `End`: move through the table list while connected, or the
   connections list while disconnected. Moving the table highlight does not load rows.
+- Start typing while the table list is active (no field focused): the characters replace the
+  filter, filter the table list immediately, and focus the filter box for further typing.
 - `Enter` in the table list: open the highlighted table (load its rows and schema).
   Clicking a table with the mouse also opens it immediately.
 - `↓` in the table search box: jump into the filtered table list and start highlighting tables

@@ -6,20 +6,66 @@ use crate::ui::widgets;
 use eframe::egui;
 
 pub fn render_tables_list(session: &mut Session, dialogs_open: bool, ui: &mut egui::Ui) {
+    let filter_id = egui::Id::new("table_filter_input");
+    let mut request_filter_focus = false;
+
+    // Type-to-filter: while no text field is focused (and no dialog is open),
+    // printable keystrokes start filtering the table list and focus the filter box.
+    if !dialogs_open && !ui.text_edit_focused() {
+        let typed = ui.input_mut(|input| {
+            if input.modifiers.ctrl || input.modifiers.command || input.modifiers.alt {
+                return String::new();
+            }
+            let mut text = String::new();
+            input.events.retain(|event| match event {
+                egui::Event::Text(chunk) => {
+                    let printable: String =
+                        chunk.chars().filter(|c| !c.is_control()).collect();
+                    if printable.is_empty() {
+                        true
+                    } else {
+                        text.push_str(&printable);
+                        false
+                    }
+                }
+                _ => true,
+            });
+            text
+        });
+        if !typed.is_empty() {
+            session.table_filter = typed;
+            request_filter_focus = true;
+        }
+    }
+
     ui.add_space(4.0);
     ui.label(
         egui::RichText::new(format!("TABLES · {}", session.selected_database))
             .small()
             .weak(),
     )
-    .on_hover_text("Use ↑/↓ or Home/End to highlight tables, Enter to open");
+    .on_hover_text(
+        "Start typing to filter, use ↑/↓ or Home/End to highlight tables, Enter to open",
+    );
     ui.add_space(2.0);
     let filter_response = ui.add(
         egui::TextEdit::singleline(&mut session.table_filter)
-            .id(egui::Id::new("table_filter_input"))
+            .id(filter_id)
             .hint_text("Filter tables…")
             .desired_width(f32::INFINITY),
     );
+    if request_filter_focus {
+        filter_response.request_focus();
+        if let Some(mut state) =
+            egui::widgets::text_edit::TextEditState::load(ui.ctx(), filter_id)
+        {
+            let end = session.table_filter.chars().count();
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                egui::text::CCursor::new(end),
+            )));
+            state.store(ui.ctx(), filter_id);
+        }
+    }
     ui.add_space(4.0);
     let filter = session.table_filter.trim().to_lowercase();
     let tables: Vec<TableInfo> = session
