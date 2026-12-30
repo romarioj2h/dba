@@ -4,6 +4,8 @@ A vibecoded native desktop database admin tool for **MySQL** and **MariaDB**, bu
 [egui](https://github.com/emilk/egui)/eframe. It talks to MySQL servers over TCP using the pure-Rust
 `mysql` crate (with optional TLS via rustls).
 
+![DBA screenshot](assets/screenshot.png)
+
 ## Features
 
 - **Connection management**
