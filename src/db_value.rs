@@ -1,6 +1,19 @@
 //! Formatting of MySQL values for display.
 
-use mysql::Value;
+use mysql::prelude::*;
+use mysql::{Conn, Value};
+
+/// Run a query that returns a single value in its first row/column.
+pub fn scalar_value(conn: &mut Conn, sql: &str) -> Result<Option<Value>, String> {
+    let mut qr = conn.query_iter(sql).map_err(|e| e.to_string())?;
+    if let Some(mut rs) = qr.iter() {
+        for row in &mut rs {
+            let row = row.map_err(|e| e.to_string())?;
+            return Ok(row.unwrap().into_iter().next());
+        }
+    }
+    Ok(None)
+}
 
 /// Format a MySQL value for display in the grid.
 pub fn value_to_string(value: &Value) -> String {

@@ -1,6 +1,6 @@
 //! MySQL backend operations used by the GUI.
 
-use crate::db_value::value_to_string;
+use crate::db_value::{scalar_value, value_to_string};
 use crate::model::ConnectionDraft;
 use mysql::prelude::*;
 use mysql::{Conn, Opts, OptsBuilder, SslOpts, Value};
@@ -38,9 +38,7 @@ pub struct DbSession {
     pub databases: Vec<String>,
 }
 
-fn err(e: mysql::Error) -> String {
-    e.to_string()
-}
+fn err(e: mysql::Error) -> String { e.to_string() }
 
 fn quote_ident(ident: &str) -> String {
     format!("`{}`", ident.replace('`', "``"))
@@ -114,17 +112,6 @@ pub fn test_connection(draft: &ConnectionDraft) -> Result<String, String> {
     ))
 }
 
-fn scalar_value(conn: &mut Conn, sql: &str) -> Result<Option<Value>, String> {
-    let mut qr = conn.query_iter(sql).map_err(err)?;
-    if let Some(mut rs) = qr.iter() {
-        for row in &mut rs {
-            let row = row.map_err(err)?;
-            return Ok(row.unwrap().into_iter().next());
-        }
-    }
-    Ok(None)
-}
-
 impl DbSession {
     pub fn open(draft: &ConnectionDraft) -> Result<Self, String> {
         let conn = connect(draft)?;
@@ -142,6 +129,7 @@ impl DbSession {
         Ok(dbs)
     }
 
+
     /// Select the default database used by unqualified table names in queries.
     pub fn use_database(&mut self, database: &str) -> Result<(), String> {
         if database.is_empty() {
@@ -151,6 +139,22 @@ impl DbSession {
         self.conn
             .query_drop(sql)
             .map_err(|e| format!("Could not select database `{database}`: {e}"))
+    }
+
+    /// Execute a parameterised statement and return the number of affected rows.
+    pub fn exec_params(&mut self, sql: &str, params: Vec<Value>) -> Result<u64, String> {
+        self.conn.exec_drop(sql, params).map_err(err)?;
+        Ok(self.conn.affected_rows())
+    }
+
+    pub fn begin(&mut self) -> Result<(), String> {
+        self.conn.query_drop("START TRANSACTION").map_err(err)
+    }
+    pub fn commit(&mut self) -> Result<(), String> {
+        self.conn.query_drop("COMMIT").map_err(err)
+    }
+    pub fn rollback(&mut self) {
+        let _ = self.conn.query_drop("ROLLBACK");
     }
 
     fn fetch_databases(&mut self) -> Result<Vec<String>, String> {

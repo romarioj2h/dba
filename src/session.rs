@@ -2,6 +2,7 @@
 
 use crate::db::{ColumnInfo, DbSession, QueryResult, TableInfo};
 use crate::model::Connection;
+use crate::row_edit::{build_insert_sql, build_update_sql, RowEditState};
 
 #[derive(Default)]
 pub struct TableView {
@@ -28,6 +29,7 @@ pub struct Session {
     pub schema_columns: Vec<ColumnInfo>,
     pub schema_sql: Option<String>,
     pub table_filter: String,
+    pub row_edit: RowEditState,
 }
 
 impl Session {
@@ -61,6 +63,7 @@ impl Session {
             schema_columns: Vec::new(),
             schema_sql: None,
             table_filter: String::new(),
+            row_edit: RowEditState::default(),
         };
         session.reload_tables();
         if let Some(first) = session.tables.first() {
@@ -162,6 +165,7 @@ impl Session {
         };
         self.schema_columns.clear();
         self.schema_sql = None;
+        self.row_edit = RowEditState::default();
     }
 
     /// Open a table: load its rows and schema (used by mouse click and Enter).
@@ -169,6 +173,7 @@ impl Session {
         self.highlighted_table = Some(name.clone());
         self.selected_table = Some(name);
         self.table_view.page = 0;
+        self.row_edit.message = None;
         self.reload_table();
     }
 
@@ -222,6 +227,95 @@ impl Session {
                 self.table_error = Some(e);
             }
         }
+        self.rebuild_row_edit();
+    }
+
+    fn rebuild_row_edit(&mut self) {
+        let is_base_table = self
+            .selected_table
+            .as_ref()
+            .and_then(|sel| self.tables.iter().find(|t| &t.name == sel))
+            .is_some_and(|t| t.kind != "view");
+        self.row_edit.reset_for_rows(
+            &self.table_view.rows,
+            &self.schema_columns,
+            &self.table_view.columns,
+            is_base_table,
+        );
+    }
+
+    /// Commit pending cell edits and an optional new row in one transaction.
+    /// Returns true on success and stores a status/error message in `row_edit.message`.
+    pub fn commit_row_edits(&mut self) -> bool {
+        match self.try_commit_row_edits() {
+            Ok(message) => {
+                self.row_edit.message = Some(Ok(message));
+                true
+            }
+            Err(error) => {
+                self.row_edit.message = Some(Err(error));
+                false
+            }
+        }
+    }
+
+    fn try_commit_row_edits(&mut self) -> Result<String, String> {
+        let Some(table) = self.selected_table.clone() else {
+            return Err("No table selected.".to_string());
+        };
+        if !self.row_edit.editable {
+            return Err("This table is read-only (editing requires a primary key).".to_string());
+        }
+        let database = self.selected_database.clone();
+        let columns = self.table_view.columns.clone();
+        let primary_key = self.row_edit.primary_key.clone();
+        let mut updates = Vec::new();
+        for (row_idx, drafts) in self.row_edit.drafts.iter().enumerate() {
+            let Some(original) = self.table_view.rows.get(row_idx) else {
+                continue;
+            };
+            if let Some(statement) =
+                build_update_sql(&database, &table, &columns, &primary_key, original, drafts)
+            {
+                updates.push(statement);
+            }
+        }
+        let insert = self.row_edit.new_row.as_ref().map(|new_row| {
+            build_insert_sql(&database, &table, &columns, &self.schema_columns, new_row)
+        });
+        if updates.is_empty() && insert.is_none() {
+            return Err("No changes to commit.".to_string());
+        }
+        let updated_count = updates.len();
+        let has_insert = insert.is_some();
+
+        self.db.begin()?;
+        for (sql, params) in updates {
+            if let Err(e) = self.db.exec_params(&sql, params) {
+                self.db.rollback();
+                return Err(format!("Update failed: {e}"));
+            }
+        }
+        if let Some((sql, params)) = insert {
+            if let Err(e) = self.db.exec_params(&sql, params) {
+                self.db.rollback();
+                return Err(format!("Insert failed: {e}"));
+            }
+        }
+        if let Err(e) = self.db.commit() {
+            self.db.rollback();
+            return Err(format!("Commit failed: {e}"));
+        }
+        if has_insert {
+            // Jump to the last page so the newly inserted row is visible.
+            self.table_view.page = usize::MAX;
+        }
+        self.reload_table();
+        Ok(if has_insert {
+            format!("Saved: {updated_count} row(s) updated, new row inserted.")
+        } else {
+            format!("Saved: {updated_count} row(s) updated.")
+        })
     }
 
     /// Number of pages for the current table (may be 0 when the table is empty).

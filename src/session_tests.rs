@@ -92,6 +92,21 @@ fn session_paginates_rows_and_tracks_database_switch() {
     assert_eq!(session.table_view.columns, vec!["id", "note"]);
     assert_eq!(session.table_view.rows[0][1], "x");
 
+    // Inline edit commits an UPDATE, then a new row commits an INSERT.
+    session.row_edit.drafts[0][1].set_text("y".to_string());
+    assert!(session.commit_row_edits());
+    assert_eq!(session.table_view.rows[0][1], "y");
+    assert!(matches!(&session.row_edit.message, Some(Ok(m)) if m.contains("1 row(s) updated")));
+
+    let mut new_row = vec![crate::row_edit::CellDraft::unset(); session.table_view.columns.len()];
+    new_row[0].set_text("2".to_string());
+    new_row[1].set_text("z".to_string());
+    session.row_edit.new_row = Some(new_row);
+    assert!(session.commit_row_edits());
+    assert_eq!(session.table_view.rows.len(), 2);
+    assert!(session.table_view.rows.iter().any(|r| r[1] == "z"));
+    assert!(matches!(&session.row_edit.message, Some(Ok(m)) if m.contains("new row inserted")));
+
     let db2 = format!("{db}_2");
     admin_session
         .db

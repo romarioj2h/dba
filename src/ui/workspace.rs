@@ -2,7 +2,7 @@
 
 use crate::app::{DbaApp, MainTab};
 use crate::session::Session;
-use crate::ui::{query_tab, tables, widgets};
+use crate::ui::{data_tab, query_tab, tables};
 use eframe::egui;
 
 pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
@@ -88,7 +88,7 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
         });
         ui.separator();
         match tab {
-            MainTab::Data => render_data_tab(session, ui),
+            MainTab::Data => data_tab::render(session, ui),
             MainTab::Schema => render_schema_tab(session, ui),
             MainTab::Query => {
                 query_tab::render_query_tab(query, session, ui);
@@ -139,81 +139,6 @@ fn render_welcome(ui: &mut egui::Ui) {
             .weak(),
         );
     });
-}
-
-fn render_data_tab(session: &mut Session, ui: &mut egui::Ui) {
-    let Some(table) = session.selected_table.clone() else {
-        ui.add_space(24.0);
-        ui.label(
-            egui::RichText::new("Select a table from the left panel to view its rows.").weak(),
-        );
-        return;
-    };
-    let page = session.table_view.page;
-    let total_rows = session.table_view.total_rows;
-    let page_size = session.table_view.page_size;
-    let pages = session.page_count().max(1);
-    let mut new_page: Option<usize> = None;
-    let mut new_page_size: Option<usize> = None;
-    let mut reload = false;
-
-    ui.horizontal_wrapped(|ui| {
-        ui.label(egui::RichText::new(&table).strong());
-        ui.label(egui::RichText::new(format!("{total_rows} row(s)")).weak());
-        ui.separator();
-        if ui
-            .add_enabled(page > 0, egui::Button::new("◀ Prev"))
-            .clicked()
-        {
-            new_page = Some(page.saturating_sub(1));
-        }
-        ui.label(format!("Page {} / {}", page + 1, pages));
-        if ui
-            .add_enabled(page + 1 < pages, egui::Button::new("Next ▶"))
-            .clicked()
-        {
-            new_page = Some(page + 1);
-        }
-        ui.separator();
-        ui.label("Rows per page:");
-        egui::ComboBox::from_id_salt("page_size_selector")
-            .selected_text(page_size.to_string())
-            .width(64.0)
-            .show_ui(ui, |ui| {
-                for size in [10usize, 25, 50, 100, 250] {
-                    if ui.selectable_label(page_size == size, size.to_string()).clicked() {
-                        new_page_size = Some(size);
-                    }
-                }
-            });
-        if ui.button("⟳").on_hover_text("Reload rows").clicked() {
-            reload = true;
-        }
-    });
-
-    if let Some(size) = new_page_size {
-        session.set_page_size(size);
-    } else if let Some(target) = new_page {
-        session.set_page(target);
-    } else if reload {
-        session.reload_table();
-    }
-
-    ui.add_space(4.0);
-    if let Some(err) = &session.table_error {
-        widgets::error_label(ui, err);
-        return;
-    }
-    let result = session.current_page();
-    if result.columns.is_empty() {
-        ui.label(egui::RichText::new("This table has no columns.").weak());
-    } else if result.rows.is_empty() {
-        ui.add_space(12.0);
-        ui.label(egui::RichText::new("No rows on this page.").weak());
-        widgets::result_grid(ui, "table_rows_grid", &result.columns, &result.rows);
-    } else {
-        widgets::result_grid(ui, "table_rows_grid", &result.columns, &result.rows);
-    }
 }
 
 fn render_schema_tab(session: &mut Session, ui: &mut egui::Ui) {

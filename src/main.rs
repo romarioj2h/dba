@@ -6,6 +6,7 @@ mod db_value;
 mod icon;
 mod model;
 mod query;
+mod row_edit;
 mod session;
 mod settings;
 mod ui;

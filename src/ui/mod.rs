@@ -1,5 +1,7 @@
 //! UI layout and panels.
 
+pub mod cells;
+pub mod data_tab;
 pub mod query_tab;
 pub mod sidebar;
 pub mod tables;

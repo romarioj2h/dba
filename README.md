@@ -17,6 +17,17 @@ A native desktop database admin tool for **MySQL** and **MariaDB**, built with R
 - **Table data**
   - View table rows in a scrollable data grid.
   - Pagination with Previous/Next, configurable page size (10–250 rows), total row count and reload.
+  - **Inline row editing** on base tables with a primary key: cells are shown in view mode;
+    **double-click a cell** to open its inline editor. Press `Enter` or click elsewhere to leave the
+    editor (the change stays pending); `Esc` reverts that cell. Modified cells are highlighted, and
+    **Commit Changes** (or `Ctrl+Enter`) saves all edits in a transaction. **Discard** reverts
+    unsaved edits. Cells whose values cannot be safely round-tripped (BLOB/binary/bit/generated
+    columns) stay read-only.
+  - **Add row**: click **+ Add Row** to prepare a new row at the top of the grid, then double-click
+    its cells to fill them. Leave a cell untouched to use its default / `AUTO_INCREMENT` value, or
+    type a value. Right-click a cell while editing for **Set NULL**, **Set empty string**,
+    **Use column default** (new row) and **Revert cell**.
+  - Views and tables without a primary key are shown read-only.
 - **Schema**
   - List columns with type, nullability, default, key and extra information.
   - Show the `SHOW CREATE TABLE` statement for tables and views.
@@ -94,6 +105,8 @@ cp assets/dba.desktop ~/.local/share/applications/dba.desktop
 - `Enter` in the connections list: open the highlighted connection.
 - `←` / `→`: switch between the Data, Schema and Query tabs (unless a text field is focused).
 - `Ctrl+Enter` in the Query tab: run the SQL query.
+- `Ctrl+Enter` in the Data tab: commit pending row edits / new row.
+- In Data tab cell editing (opened by double-click): `Enter` finishes the cell, `Esc` reverts it.
 
 Arrow keys are never hijacked while you are typing in a filter, editor, or dialog field.
 
