@@ -2,6 +2,7 @@
 
 pub mod query_tab;
 pub mod sidebar;
+pub mod tables;
 pub mod widgets;
 pub mod workspace;
 

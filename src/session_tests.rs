@@ -72,6 +72,26 @@ fn session_paginates_rows_and_tracks_database_switch() {
     let count = session.run_query("SELECT COUNT(*) FROM items").unwrap();
     assert_eq!(count.rows[0][0], "12");
 
+    // Moving the highlight must not load rows; only select_table opens a table.
+    session
+        .db
+        .run_query(
+            "CREATE TABLE other (id INT PRIMARY KEY, note VARCHAR(20)); \
+             INSERT INTO other VALUES (1, 'x')",
+        )
+        .unwrap();
+    session.reload_tables();
+    assert_eq!(session.selected_table.as_deref(), Some("items"));
+    let rows_before = session.table_view.rows.clone();
+    session.highlight_table("other".to_string());
+    assert_eq!(session.highlighted_table.as_deref(), Some("other"));
+    assert_eq!(session.selected_table.as_deref(), Some("items"));
+    assert_eq!(session.table_view.rows, rows_before);
+    session.select_table(session.highlighted_table.clone().unwrap());
+    assert_eq!(session.selected_table.as_deref(), Some("other"));
+    assert_eq!(session.table_view.columns, vec!["id", "note"]);
+    assert_eq!(session.table_view.rows[0][1], "x");
+
     let db2 = format!("{db}_2");
     admin_session
         .db

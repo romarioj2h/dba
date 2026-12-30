@@ -18,3 +18,4 @@ TODO:
 - [x] add an app icon
 - [x] add a light theme option
 - [x] navigate lists and tabs with keyboard arrows
+- [x] arrow keys highlight tables and Enter opens the selected table

@@ -19,7 +19,10 @@ pub struct Session {
     pub db: DbSession,
     pub selected_database: String,
     pub tables: Vec<TableInfo>,
+    /// Table currently opened in the Data/Schema tabs.
     pub selected_table: Option<String>,
+    /// Table highlighted in the table list (moved with arrow keys; opened with Enter).
+    pub highlighted_table: Option<String>,
     pub table_view: TableView,
     pub table_error: Option<String>,
     pub schema_columns: Vec<ColumnInfo>,
@@ -49,6 +52,7 @@ impl Session {
             selected_database,
             tables: Vec::new(),
             selected_table: None,
+            highlighted_table: None,
             table_view: TableView {
                 page_size: 50,
                 ..Default::default()
@@ -72,12 +76,14 @@ impl Session {
             if !dbs.iter().any(|d| d == &self.selected_database) {
                 self.selected_database = dbs.first().cloned().unwrap_or_default();
                 self.selected_table = None;
+                self.highlighted_table = None;
                 self.clear_table();
                 database_changed = true;
             }
         }
         if self.selected_database.is_empty() {
             self.tables.clear();
+            self.highlighted_table = None;
             return;
         }
         if database_changed {
@@ -100,9 +106,19 @@ impl Session {
                     self.selected_table = None;
                     self.clear_table();
                 }
+                let highlighted_exists = self.highlighted_table.as_ref().is_some_and(|h| {
+                    self.tables.iter().any(|t| &t.name == h)
+                });
+                if !highlighted_exists {
+                    self.highlighted_table = self
+                        .selected_table
+                        .clone()
+                        .or_else(|| self.tables.first().map(|t| t.name.clone()));
+                }
             }
             Err(e) => {
                 self.tables.clear();
+                self.highlighted_table = None;
                 self.table_error = Some(e);
             }
         }
@@ -114,6 +130,7 @@ impl Session {
         }
         self.selected_database = database;
         self.selected_table = None;
+        self.highlighted_table = None;
         self.clear_table();
         let use_result = self.db.use_database(&self.selected_database);
         self.reload_tables();
@@ -147,10 +164,17 @@ impl Session {
         self.schema_sql = None;
     }
 
+    /// Open a table: load its rows and schema (used by mouse click and Enter).
     pub fn select_table(&mut self, name: String) {
+        self.highlighted_table = Some(name.clone());
         self.selected_table = Some(name);
         self.table_view.page = 0;
         self.reload_table();
+    }
+
+    /// Move the table-list highlight without loading any rows.
+    pub fn highlight_table(&mut self, name: String) {
+        self.highlighted_table = Some(name);
     }
 
     pub fn reload_table(&mut self) {
