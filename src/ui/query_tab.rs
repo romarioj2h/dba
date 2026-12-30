@@ -1,14 +1,28 @@
-//! Query editor and results pane.
+//! Query editor and results pane for an individual query tab.
 
+use crate::db::DbSession;
 use crate::query::QueryState;
-use crate::session::Session;
+use crate::tabs::QueryTab;
 use crate::ui::widgets;
 use eframe::egui;
 
-pub fn render_query_tab(query: &mut QueryState, session: &mut Session, ui: &mut egui::Ui) {
+/// Render a query tab. Returns true when the query ran successfully and the
+/// sidebar table list should be refreshed.
+pub fn render_query_tab(
+    tab: &mut QueryTab,
+    db: &mut DbSession,
+    database: &str,
+    ui: &mut egui::Ui,
+) -> bool {
+    let tab_id = tab.id;
+    let query = &mut tab.query;
     ui.add_space(4.0);
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("SQL QUERY").small().weak());
+        ui.label(
+            egui::RichText::new(format!("SQL QUERY · {database}"))
+                .small()
+                .weak(),
+        );
         ui.label(
             egui::RichText::new("Ctrl+Enter to run")
                 .small()
@@ -17,7 +31,7 @@ pub fn render_query_tab(query: &mut QueryState, session: &mut Session, ui: &mut 
     });
     ui.add(
         egui::TextEdit::multiline(&mut query.sql)
-            .id_salt("sql_editor")
+            .id_salt(("sql_editor", tab_id))
             .code_editor()
             .desired_rows(8)
             .desired_width(f32::INFINITY)
@@ -25,6 +39,7 @@ pub fn render_query_tab(query: &mut QueryState, session: &mut Session, ui: &mut 
     );
     let shortcut = ui.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Enter));
     let mut run = shortcut;
+    let mut executed = false;
     ui.add_space(4.0);
     ui.horizontal(|ui| {
         if ui
@@ -41,13 +56,13 @@ pub fn render_query_tab(query: &mut QueryState, session: &mut Session, ui: &mut 
         }
     });
     if run {
-        run_query(query, session);
+        executed = run_query(query, db, database);
     }
     ui.separator();
 
     if let Some(err) = &query.error {
         widgets::error_label(ui, err);
-        return;
+        return executed;
     }
     let Some(result) = query.result.as_ref() else {
         ui.add_space(16.0);
@@ -58,16 +73,18 @@ pub fn render_query_tab(query: &mut QueryState, session: &mut Session, ui: &mut 
             )
             .weak(),
         );
-        return;
+        return executed;
     };
     widgets::result_banner(ui, result);
     ui.add_space(4.0);
     if !result.columns.is_empty() {
-        widgets::result_grid(ui, "query_result_grid", &result.columns, &result.rows);
+        let grid_id = format!("query_result_grid_{tab_id}");
+        widgets::result_grid(ui, &grid_id, &result.columns, &result.rows);
     }
+    executed
 }
 
-fn run_query(query: &mut QueryState, session: &mut Session) {
+fn run_query(query: &mut QueryState, db: &mut DbSession, database: &str) -> bool {
     query.error = None;
     query.result = None;
     query.run_status = None;
@@ -76,20 +93,27 @@ fn run_query(query: &mut QueryState, session: &mut Session) {
         let msg = "SQL query is empty.".to_string();
         query.error = Some(msg.clone());
         query.run_status = Some(Err(msg));
-        return;
+        return false;
     }
-    match session.run_query(&sql) {
+    if !database.is_empty() {
+        if let Err(e) = db.use_database(database) {
+            query.error = Some(e.clone());
+            query.run_status = Some(Err(e));
+            return false;
+        }
+    }
+    match db.run_query(&sql) {
         Ok(result) => {
+            query.run_status = Some(Ok(result.message.clone()));
             query.result = Some(result);
             query.last_sql = Some(sql);
+            true
         }
         Err(e) => {
             query.error = Some(e.clone());
             query.run_status = Some(Err(e));
+            false
         }
-    }
-    if let Some(result) = &query.result {
-        query.run_status = Some(Ok(result.message.clone()));
     }
 }
 

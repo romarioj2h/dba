@@ -1,8 +1,8 @@
 //! Data tab: paginated rows with double-click inline editing and new-row insertion.
 
-use crate::db::ColumnInfo;
+use crate::db::{ColumnInfo, DbSession};
 use crate::row_edit::{column_meta, is_editable_column, CellDraft, CellRef};
-use crate::session::Session;
+use crate::tabs::TableTab;
 use crate::ui::{cells, widgets};
 use eframe::egui;
 
@@ -10,18 +10,12 @@ const ACCENT: egui::Color32 = egui::Color32::from_rgb(64, 132, 224);
 const AMBER: egui::Color32 = egui::Color32::from_rgb(214, 158, 46);
 const OK_COLOR: egui::Color32 = egui::Color32::from_rgb(40, 150, 85);
 
-pub fn render(session: &mut Session, ui: &mut egui::Ui) {
-    let Some(table) = session.selected_table.clone() else {
-        ui.add_space(24.0);
-        ui.label(
-            egui::RichText::new("Select a table from the left panel to view its rows.").weak(),
-        );
-        return;
-    };
-    let page = session.table_view.page;
-    let total_rows = session.table_view.total_rows;
-    let page_size = session.table_view.page_size;
-    let pages = session.page_count().max(1);
+pub fn render(tab: &mut TableTab, db: &mut DbSession, ui: &mut egui::Ui) {
+    let table = tab.table.clone();
+    let page = tab.table_view.page;
+    let total_rows = tab.table_view.total_rows;
+    let page_size = tab.table_view.page_size;
+    let pages = tab.page_count().max(1);
     let mut new_page: Option<usize> = None;
     let mut new_page_size: Option<usize> = None;
     let mut reload = false;
@@ -64,27 +58,27 @@ pub fn render(session: &mut Session, ui: &mut egui::Ui) {
     });
 
     if let Some(size) = new_page_size {
-        session.set_page_size(size);
+        tab.set_page_size(db, size);
     } else if let Some(target) = new_page {
-        session.set_page(target);
+        tab.set_page(db, target);
     } else if reload {
-        session.reload_table();
+        tab.reload(db);
     }
 
     ui.add_space(4.0);
-    if let Some(err) = &session.table_error {
+    if let Some(err) = &tab.table_error {
         widgets::error_label(ui, err);
         return;
     }
-    if session.table_view.columns.is_empty() {
+    if tab.table_view.columns.is_empty() {
         ui.label(egui::RichText::new("This table has no columns.").weak());
         return;
     }
 
-    if session.row_edit.editable {
-        render_edit_toolbar(session, ui);
+    if tab.row_edit.editable {
+        render_edit_toolbar(tab, db, ui);
         ui.add_space(4.0);
-        if let Some(message) = &session.row_edit.message {
+        if let Some(message) = &tab.row_edit.message {
             match message {
                 Ok(text) => {
                     ui.colored_label(OK_COLOR, format!("✔ {text}"));
@@ -94,8 +88,8 @@ pub fn render(session: &mut Session, ui: &mut egui::Ui) {
                 }
             }
         }
-        if render_edit_grid(session, ui) {
-            session.row_edit.message = None;
+        if render_edit_grid(tab, ui) {
+            tab.row_edit.message = None;
         }
     } else {
         ui.label(
@@ -106,18 +100,18 @@ pub fn render(session: &mut Session, ui: &mut egui::Ui) {
             .weak(),
         );
         ui.add_space(4.0);
-        if session.table_view.rows.is_empty() {
+        if tab.table_view.rows.is_empty() {
             ui.label(egui::RichText::new("No rows on this page.").weak());
         }
-        let result = session.current_page();
+        let result = tab.current_page();
         widgets::result_grid(ui, "table_rows_grid", &result.columns, &result.rows);
     }
 }
 
-fn render_edit_toolbar(session: &mut Session, ui: &mut egui::Ui) {
-    let dirty_cells = session.row_edit.dirty_cell_count();
-    let has_new = session.row_edit.new_row.is_some();
-    let has_changes = session.row_edit.has_changes();
+fn render_edit_toolbar(tab: &mut TableTab, db: &mut DbSession, ui: &mut egui::Ui) {
+    let dirty_cells = tab.row_edit.dirty_cell_count();
+    let has_new = tab.row_edit.new_row.is_some();
+    let has_changes = tab.row_edit.has_changes();
     let mut add_clicked = false;
     let mut commit_clicked = false;
     let mut discard_clicked = false;
@@ -165,32 +159,32 @@ fn render_edit_toolbar(session: &mut Session, ui: &mut egui::Ui) {
     let commit_shortcut = has_changes
         && ui.input_mut(|input| input.consume_key(egui::Modifiers::CTRL, egui::Key::Enter));
     if add_clicked {
-        let column_count = session.table_view.columns.len();
-        session.row_edit.new_row = Some(vec![CellDraft::unset(); column_count]);
-        session.row_edit.editing = None;
-        session.row_edit.edit_focus_pending = false;
-        session.row_edit.message = None;
+        let column_count = tab.table_view.columns.len();
+        tab.row_edit.new_row = Some(vec![CellDraft::unset(); column_count]);
+        tab.row_edit.editing = None;
+        tab.row_edit.edit_focus_pending = false;
+        tab.row_edit.message = None;
     }
     if discard_clicked {
-        session.row_edit.discard();
+        tab.row_edit.discard();
     }
     if commit_clicked || commit_shortcut {
-        session.commit_row_edits();
+        tab.commit_row_edits(db);
     }
 }
 
-fn render_edit_grid(session: &mut Session, ui: &mut egui::Ui) -> bool {
-    let table_name = session.selected_table.clone().unwrap_or_default();
-    let columns = session.table_view.columns.clone();
+fn render_edit_grid(tab: &mut TableTab, ui: &mut egui::Ui) -> bool {
+    let table_name = format!("{}.{}", tab.database, tab.table);
+    let columns = tab.table_view.columns.clone();
     let metas: Vec<Option<ColumnInfo>> = columns
         .iter()
-        .map(|name| column_meta(&session.schema_columns, name).cloned())
+        .map(|name| column_meta(&tab.schema_columns, name).cloned())
         .collect();
-    let primary_key = session.row_edit.primary_key.clone();
-    let widths = cells::column_widths(&columns, &session.table_view.rows, &session.row_edit);
-    let page = session.table_view.page;
-    let page_size = session.table_view.page_size;
-    let edit = &mut session.row_edit;
+    let primary_key = tab.row_edit.primary_key.clone();
+    let widths = cells::column_widths(&columns, &tab.table_view.rows, &tab.row_edit);
+    let page = tab.table_view.page;
+    let page_size = tab.table_view.page_size;
+    let edit = &mut tab.row_edit;
     let current_editing = edit.editing;
     let mut next_editing = current_editing;
     let mut next_focus = edit.edit_focus_pending;

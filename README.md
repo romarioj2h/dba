@@ -10,6 +10,16 @@ A native desktop database admin tool for **MySQL** and **MariaDB**, built with R
   - Add, edit and delete saved MySQL connections.
   - Test a connection (with result shown in the dialog and sidebar).
   - Connections are stored in a JSON config file with user-only permissions (`0600` on Unix).
+- **Workspace tabs**
+  - Open multiple tables and multiple SQL query editors at the same time.
+  - The tab strip shows all open tabs with a `×` close button and a **+ Query** button, and
+    wraps onto multiple rows when there are more tabs than fit in one line.
+  - Re-opening a table activates its existing tab instead of duplicating it.
+  - Each table tab keeps its own database/table, pagination, schema, and pending inline edits
+    (unsaved edits are marked with `*` in the tab title).
+  - Each query tab keeps its own SQL text, results, and error state.
+  - Closing the active tab activates a neighboring tab; closing all tabs leaves a placeholder
+    where a table or query tab can be opened.
 - **Database browsing**
   - List all databases visible to the connected user (`SHOW DATABASES`).
   - Switch the active database from the workspace toolbar.
@@ -105,7 +115,8 @@ cp assets/dba.desktop ~/.local/share/applications/dba.desktop
 - `↓` in the table search box: jump into the filtered table list and start highlighting tables
   (subsequent `↑` / `↓` keep moving; `Enter` opens the highlighted table).
 - `Enter` in the connections list: open the highlighted connection.
-- `←` / `→`: switch between the Data, Schema and Query tabs (unless a text field is focused).
+- `←` / `→` in a table tab: switch between its Data and Schema views (unless a text field is
+  focused). Use the tab strip to switch between open workspace tabs.
 - `Ctrl+Enter` in the Query tab: run the SQL query.
 - `Ctrl+Enter` in the Data tab: commit pending row edits / new row.
 - In Data tab cell editing (opened by double-click): `Enter` finishes the cell, `Esc` reverts it.

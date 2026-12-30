@@ -1,15 +1,14 @@
-//! Main workspace: database selector, table list, data/schema/query tabs.
+//! Main workspace: database selector, table list, workspace tab strip and active tab.
 
-use crate::app::{DbaApp, MainTab};
+use crate::app::{DbaApp, StatusMessage};
 use crate::session::Session;
-use crate::ui::{data_tab, query_tab, tables};
+use crate::tabs::{TableTab, TableTabView, WorkspaceTab};
+use crate::ui::{data_tab, query_tab, tab_bar, tables};
 use eframe::egui;
 
 pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
     let DbaApp {
         session,
-        tab,
-        query,
         status,
         form,
         pending_delete,
@@ -67,51 +66,89 @@ pub fn render(app: &mut DbaApp, ui: &mut egui::Ui) {
         });
 
     egui::CentralPanel::default().show(ui, |ui| {
-        // Left/Right cycle through Data / Schema / Query unless typing.
-        if !dialogs_open && !ui.text_edit_focused() {
-            let mut new_tab: Option<MainTab> = None;
-            ui.input_mut(|input| {
-                if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight) {
-                    new_tab = Some(next_tab(*tab, true));
-                } else if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft) {
-                    new_tab = Some(next_tab(*tab, false));
-                }
-            });
-            if let Some(next) = new_tab {
-                *tab = next;
-            }
-        }
-        ui.horizontal(|ui| {
-            ui.selectable_value(tab, MainTab::Data, "▤ Data");
-            ui.selectable_value(tab, MainTab::Schema, "⚙ Schema");
-            ui.selectable_value(tab, MainTab::Query, "▶ Query");
-        });
+        tab_bar::render(session, ui);
         ui.separator();
-        match tab {
-            MainTab::Data => data_tab::render(session, ui),
-            MainTab::Schema => render_schema_tab(session, ui),
-            MainTab::Query => {
-                query_tab::render_query_tab(query, session, ui);
-                if let Some(outcome) = query.run_status.take() {
-                    *status = match outcome {
-                        Ok(msg) => crate::app::StatusMessage::success(msg),
-                        Err(err) => crate::app::StatusMessage::error(err),
-                    };
-                }
-            }
-        }
+        render_active_tab(session, status, dialogs_open, ui);
     });
 }
 
-fn next_tab(tab: MainTab, forward: bool) -> MainTab {
-    const ORDER: [MainTab; 3] = [MainTab::Data, MainTab::Schema, MainTab::Query];
-    let idx = ORDER.iter().position(|t| *t == tab).unwrap_or(0);
-    let next = if forward {
-        (idx + 1) % ORDER.len()
-    } else {
-        (idx + ORDER.len() - 1) % ORDER.len()
+fn render_active_tab(
+    session: &mut Session,
+    status: &mut StatusMessage,
+    dialogs_open: bool,
+    ui: &mut egui::Ui,
+) {
+    let Some(pos) = session.active_tab_index() else {
+        ui.add_space(28.0);
+        ui.vertical_centered(|ui| {
+            ui.label(egui::RichText::new("No open tabs").strong());
+            ui.label(
+                egui::RichText::new(
+                    "Click a table in the left panel or use “+ Query” to open a tab.",
+                )
+                .weak(),
+            );
+        });
+        return;
     };
-    ORDER[next]
+    let selected_database = session.selected_database.clone();
+    let mut tab = session.tabs.remove(pos);
+    let mut reload_browser = false;
+
+    match &mut tab {
+        WorkspaceTab::Table(table_tab) => {
+            render_table_tab_header(table_tab, dialogs_open, ui);
+            match table_tab.view {
+                TableTabView::Data => data_tab::render(table_tab, &mut session.db, ui),
+                TableTabView::Schema => render_schema_tab(table_tab, ui),
+            }
+        }
+        WorkspaceTab::Query(query_tab) => {
+            reload_browser =
+                query_tab::render_query_tab(query_tab, &mut session.db, &selected_database, ui);
+            if let Some(outcome) = query_tab.query.run_status.take() {
+                *status = match outcome {
+                    Ok(msg) => StatusMessage::success(msg),
+                    Err(err) => StatusMessage::error(err),
+                };
+            }
+        }
+    }
+
+    session.tabs.insert(pos, tab);
+    if reload_browser {
+        session.reload_tables();
+    }
+}
+
+fn render_table_tab_header(tab: &mut TableTab, dialogs_open: bool, ui: &mut egui::Ui) {
+    if !dialogs_open && !ui.text_edit_focused() {
+        let mut new_view: Option<TableTabView> = None;
+        ui.input_mut(|input| {
+            if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowRight) {
+                new_view = Some(TableTabView::Schema);
+            } else if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowLeft) {
+                new_view = Some(TableTabView::Data);
+            }
+        });
+        if let Some(view) = new_view {
+            tab.view = view;
+        }
+    }
+    ui.horizontal(|ui| {
+        ui.selectable_value(&mut tab.view, TableTabView::Data, "▤ Data");
+        ui.selectable_value(&mut tab.view, TableTabView::Schema, "⚙ Schema");
+        ui.separator();
+        ui.label(
+            egui::RichText::new(format!("{}.{}", tab.database, tab.table))
+                .weak()
+                .small(),
+        );
+        if tab.kind == "view" {
+            ui.label(egui::RichText::new("(view)").weak().small());
+        }
+    });
+    ui.separator();
 }
 
 fn render_welcome(ui: &mut egui::Ui) {
@@ -133,31 +170,26 @@ fn render_welcome(ui: &mut egui::Ui) {
         ui.add_space(20.0);
         ui.label(
             egui::RichText::new(
-                "Browse databases, tables and columns, page through table rows, \
-                 inspect table schemas and run SQL queries.",
+                "Open tables and queries in tabs, browse rows and columns, edit rows inline \
+                 and run SQL queries.",
             )
             .weak(),
         );
     });
 }
 
-fn render_schema_tab(session: &mut Session, ui: &mut egui::Ui) {
-    let Some(table) = session.selected_table.clone() else {
-        ui.add_space(24.0);
-        ui.label(egui::RichText::new("Select a table to inspect its schema.").weak());
-        return;
-    };
-    ui.label(egui::RichText::new(format!("Schema for “{table}”")).strong());
+fn render_schema_tab(tab: &TableTab, ui: &mut egui::Ui) {
+    ui.label(egui::RichText::new(format!("Schema for “{}”", tab.table)).strong());
     ui.add_space(6.0);
     ui.label(egui::RichText::new("COLUMNS").small().weak());
     ui.add_space(2.0);
-    if session.schema_columns.is_empty() {
+    if tab.schema_columns.is_empty() {
         ui.label(egui::RichText::new("No column information available.").weak());
     } else {
         egui::ScrollArea::horizontal()
-            .id_salt("schema_columns_scroll")
+            .id_salt(("schema_columns_scroll", tab.id))
             .show(ui, |ui| {
-                egui::Grid::new("schema_columns_grid")
+                egui::Grid::new(("schema_columns_grid", tab.id))
                     .striped(true)
                     .spacing([18.0, 5.0])
                     .show(ui, |ui| {
@@ -165,7 +197,7 @@ fn render_schema_tab(session: &mut Session, ui: &mut egui::Ui) {
                             ui.label(egui::RichText::new(header).strong());
                         }
                         ui.end_row();
-                        for (idx, col) in session.schema_columns.iter().enumerate() {
+                        for (idx, col) in tab.schema_columns.iter().enumerate() {
                             ui.label((idx + 1).to_string());
                             ui.label(egui::RichText::new(&col.name).monospace());
                             let type_text = if col.col_type.is_empty() {
@@ -198,11 +230,11 @@ fn render_schema_tab(session: &mut Session, ui: &mut egui::Ui) {
     ui.add_space(12.0);
     ui.label(egui::RichText::new("CREATE STATEMENT").small().weak());
     ui.add_space(2.0);
-    match &session.schema_sql {
+    match &tab.schema_sql {
         Some(sql) => {
             egui::Frame::group(ui.style()).show(ui, |ui| {
                 egui::ScrollArea::horizontal()
-                    .id_salt("schema_sql_scroll")
+                    .id_salt(("schema_sql_scroll", tab.id))
                     .show(ui, |ui| {
                         ui.add(
                             egui::Label::new(egui::RichText::new(sql).monospace())

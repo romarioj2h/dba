@@ -6,19 +6,11 @@ use crate::model::{
     DEFAULT_USER,
 };
 use crate::icon;
-use crate::query::QueryState;
 use crate::session::Session;
 use crate::settings::{default_settings_path, Settings, Theme};
 use crate::ui;
 use eframe::egui;
 use std::path::PathBuf;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum MainTab {
-    Data,
-    Schema,
-    Query,
-}
 
 pub enum StatusKind {
     Info,
@@ -103,8 +95,6 @@ pub struct DbaApp {
     pub form: Option<ConnectionForm>,
     pub pending_delete: Option<String>,
     pub session: Option<Session>,
-    pub tab: MainTab,
-    pub query: QueryState,
     pub status: StatusMessage,
 }
 
@@ -164,8 +154,6 @@ impl DbaApp {
             form: None,
             pending_delete: None,
             session: None,
-            tab: MainTab::Data,
-            query: QueryState::default(),
             status: StatusMessage::info("Ready. Add or open a MySQL connection to begin."),
         }
     }
@@ -307,8 +295,6 @@ impl DbaApp {
             Ok(session) => {
                 self.selected_connection = Some(id.to_string());
                 self.session = Some(session);
-                self.query = QueryState::default();
-                self.tab = MainTab::Data;
                 self.status = StatusMessage::success(format!(
                     "Connected to “{}” ({}).",
                     conn.name,

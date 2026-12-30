@@ -9,6 +9,7 @@ mod query;
 mod row_edit;
 mod session;
 mod settings;
+mod tabs;
 mod ui;
 
 use app::DbaApp;

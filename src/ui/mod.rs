@@ -4,6 +4,7 @@ pub mod cells;
 pub mod data_tab;
 pub mod query_tab;
 pub mod sidebar;
+pub mod tab_bar;
 pub mod tables;
 pub mod widgets;
 pub mod workspace;

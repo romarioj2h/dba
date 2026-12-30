@@ -109,7 +109,7 @@ pub fn render_tables_list(session: &mut Session, dialogs_open: bool, ui: &mut eg
         && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
     if open_highlighted {
         if let Some(name) = session.highlighted_table.clone() {
-            session.select_table(name);
+            session.open_table_tab(name);
             scroll_selected = true;
         }
     }
@@ -133,7 +133,7 @@ pub fn render_tables_list(session: &mut Session, dialogs_open: bool, ui: &mut eg
             for table in &tables {
                 let highlighted =
                     session.highlighted_table.as_deref() == Some(table.name.as_str());
-                let opened = session.selected_table.as_deref() == Some(table.name.as_str());
+                let opened = session.is_table_open(&table.name);
                 let icon = if table.kind == "view" { "◧" } else { "▤" };
                 let label = if opened {
                     format!("{icon} {}  ●", table.name)
@@ -154,7 +154,7 @@ pub fn render_tables_list(session: &mut Session, dialogs_open: bool, ui: &mut eg
         })
         .inner;
     if let Some(name) = picked {
-        session.select_table(name);
+        session.open_table_tab(name);
     }
     if let Some(err) = &session.table_error {
         ui.add_space(4.0);

@@ -21,7 +21,7 @@ TODO:
 - [x] arrow keys highlight tables and Enter opens the selected table
 - [x] inline row editing with commit/discard
 - [x] add new rows inline
-- [ ] tabs
+- [x] tabs
 - [ ] autocomplete for query
 - [x] write in table list should filter the list
  
